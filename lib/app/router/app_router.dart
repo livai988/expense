@@ -2,10 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/auth_page.dart';
+import '../../features/create/presentation/create_page.dart';
 import '../../features/home/presentation/home_page.dart';
+import '../../features/profile/presentation/profile_page.dart';
+import '../../features/profile/presentation/profile_view_data.dart';
+import 'app_shell.dart';
 import 'auth_refresh_notifier.dart';
 
 const _homePath = '/';
+const _createPath = '/create';
+const _profilePath = '/profile';
 const _signInPath = '/sign-in';
 const _loadingPath = '/auth-loading';
 const _errorPath = '/auth-error';
@@ -53,14 +59,61 @@ GoRouter createAppRouter({
       ).toString();
     },
     routes: [
-      GoRoute(
-        path: _homePath,
-        name: 'home',
-        builder: (context, state) {
-          final user = authState.user;
-          if (user == null) return const _AuthLoadingPage();
-          return HomePage(user: user, onSignOut: onSignOut);
-        },
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: _homePath,
+                name: 'home',
+                builder: (context, state) {
+                  final user = authState.user;
+                  if (user == null) return const _AuthLoadingPage();
+                  return HomePage(user: user, onSignOut: onSignOut);
+                },
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: _createPath,
+                name: 'create',
+                builder: (context, state) => const CreatePage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: _profilePath,
+                name: 'profile',
+                builder: (context, state) {
+                  final user = authState.user;
+                  if (user == null) return const _AuthLoadingPage();
+                  final profile = ProfileViewData(
+                    displayName:
+                        user.displayName ??
+                        user.email ??
+                        (user.isAnonymous ? 'Compte invité' : 'Utilisateur'),
+                    email: user.email,
+                    photoUrl: user.photoURL,
+                    isAnonymous: user.isAnonymous,
+                    memberSince: user.metadata.creationTime,
+                  );
+                  return ProfilePage(
+                    profile: profile,
+                    onSignOut: onSignOut,
+                    onChangePassword: (_, _) async {},
+                    onLanguageChanged: (_) {},
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: _signInPath,
