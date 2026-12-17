@@ -1,0 +1,15 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import 'auth_repository.dart';
+
+part 'auth_providers.g.dart';
+
+@Riverpod(keepAlive: true)
+AuthRepository authRepository(Ref ref) {
+  return AuthRepository(
+    firebaseAuth: FirebaseAuth.instance,
+    googleSignIn: GoogleSignIn.instance,
+  );
+}

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/auth_page.dart';
 import '../../features/home/presentation/home_page.dart';
 import 'auth_refresh_notifier.dart';
@@ -12,8 +11,8 @@ const _loadingPath = '/auth-loading';
 const _errorPath = '/auth-error';
 
 GoRouter createAppRouter({
-  required AuthRepository authRepository,
   required AuthRefreshNotifier authState,
+  required Future<void> Function() onSignOut,
 }) {
   return GoRouter(
     initialLocation: _homePath,
@@ -60,13 +59,13 @@ GoRouter createAppRouter({
         builder: (context, state) {
           final user = authState.user;
           if (user == null) return const _AuthLoadingPage();
-          return HomePage(user: user, onSignOut: authRepository.signOut);
+          return HomePage(user: user, onSignOut: onSignOut);
         },
       ),
       GoRoute(
         path: _signInPath,
         name: 'signIn',
-        builder: (context, state) => AuthPage(authRepository: authRepository),
+        builder: (context, state) => const AuthPage(),
       ),
       GoRoute(
         path: _loadingPath,

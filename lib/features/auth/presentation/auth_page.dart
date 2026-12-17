@@ -1,24 +1,20 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/auth_repository.dart';
+import 'auth_controller.dart';
 
-class AuthPage extends StatefulWidget {
-  const AuthPage({super.key, required this.authRepository});
-
-  final AuthRepository authRepository;
+class AuthPage extends ConsumerStatefulWidget {
+  const AuthPage({super.key});
 
   @override
-  State<AuthPage> createState() => _AuthPageState();
+  ConsumerState<AuthPage> createState() => _AuthPageState();
 }
 
-class _AuthPageState extends State<AuthPage> {
+class _AuthPageState extends ConsumerState<AuthPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isSignUp = false;
-  bool _isLoading = false;
   bool _obscurePassword = true;
 
   @override
@@ -30,73 +26,26 @@ class _AuthPageState extends State<AuthPage> {
 
   Future<void> _submitEmail() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _isLoading = true);
-
-    try {
-      if (_isSignUp) {
-        await widget.authRepository.createAccount(
-          email: _emailController.text,
-          password: _passwordController.text,
-        );
-      } else {
-        await widget.authRepository.signIn(
-          email: _emailController.text,
-          password: _passwordController.text,
-        );
-      }
-    } on FirebaseAuthException catch (error) {
-      if (mounted) _showError(_authErrorMessage(error));
-    } catch (_) {
-      if (mounted) _showError('Impossible de poursuivre la connexion.');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+    final controller = ref.read(authControllerProvider.notifier);
+    if (_isSignUp) {
+      await controller.createAccount(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+    } else {
+      await controller.signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
     }
   }
 
   Future<void> _signInAnonymously() async {
-    setState(() => _isLoading = true);
-    try {
-      await widget.authRepository.signInAnonymously();
-    } on FirebaseAuthException catch (error) {
-      if (mounted) _showError(_authErrorMessage(error));
-    } catch (_) {
-      if (mounted) _showError('Impossible de créer une session anonyme.');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+    await ref.read(authControllerProvider.notifier).signInAnonymously();
   }
 
   Future<void> _signInWithGoogle() async {
-    setState(() => _isLoading = true);
-    try {
-      await widget.authRepository.signInWithGoogle();
-    } on FirebaseAuthException catch (error) {
-      debugPrint('Firebase Google sign-in failed: ${error.code}');
-      if (mounted) _showError(_authErrorMessage(error));
-    } on GoogleSignInException catch (error) {
-      debugPrint(
-        'Google Sign-In failed: ${error.code} ${error.description ?? ''}',
-      );
-      if (mounted) {
-        _showError(switch (error.code) {
-          GoogleSignInExceptionCode.canceled => 'Connexion Google annulée.',
-          GoogleSignInExceptionCode.interrupted =>
-            'La connexion Google a été interrompue. Réessayez.',
-          GoogleSignInExceptionCode.uiUnavailable =>
-            'La fenêtre Google ne peut pas être ouverte sur cet appareil.',
-          _ =>
-            error.description ?? 'Erreur Google Sign-In (${error.code.name}).',
-        });
-      }
-    } catch (error, stackTrace) {
-      debugPrint('Unexpected Google sign-in error: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      if (mounted) {
-        _showError('Erreur inattendue pendant la connexion Google.');
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+    await ref.read(authControllerProvider.notifier).signInWithGoogle();
   }
 
   Future<void> _resetPassword() async {
@@ -106,19 +55,7 @@ class _AuthPageState extends State<AuthPage> {
       return;
     }
 
-    setState(() => _isLoading = true);
-    try {
-      await widget.authRepository.sendPasswordResetEmail(email);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('E-mail de réinitialisation envoyé.')),
-        );
-      }
-    } on FirebaseAuthException catch (error) {
-      if (mounted) _showError(_authErrorMessage(error));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+    await ref.read(authControllerProvider.notifier).resetPassword(email);
   }
 
   void _showError(String message) {
@@ -127,29 +64,28 @@ class _AuthPageState extends State<AuthPage> {
     );
   }
 
-  String _authErrorMessage(FirebaseAuthException error) {
-    switch (error.code) {
-      case 'invalid-email':
-        return 'Adresse e-mail invalide.';
-      case 'user-disabled':
-        return 'Ce compte a été désactivé.';
-      case 'user-not-found':
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'E-mail ou mot de passe incorrect.';
-      case 'email-already-in-use':
-        return 'Un compte existe déjà avec cette adresse e-mail.';
-      case 'weak-password':
-        return 'Le mot de passe doit contenir au moins 6 caractères.';
-      case 'operation-not-allowed':
-        return 'Cette méthode de connexion n’est pas activée.';
-      default:
-        return error.message ?? 'Une erreur d’authentification est survenue.';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authControllerProvider);
+    final isLoading = authState.isLoading;
+
+    ref.listen(authControllerProvider, (previous, next) {
+      final failure = next.error;
+      if (next.hasError && failure is AuthFailure) {
+        _showError(failure.message);
+      }
+
+      final wasResetSent =
+          previous?.value?.status == AuthControllerStatus.passwordResetSent;
+      final isResetSent =
+          next.value?.status == AuthControllerStatus.passwordResetSent;
+      if (!wasResetSent && isResetSent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('E-mail de réinitialisation envoyé.')),
+        );
+      }
+    });
+
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -251,16 +187,16 @@ class _AuthPageState extends State<AuthPage> {
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton(
-                          onPressed: _isLoading ? null : _resetPassword,
+                          onPressed: isLoading ? null : _resetPassword,
                           child: const Text('Mot de passe oublié ?'),
                         ),
                       ),
                     const SizedBox(height: 8),
                     FilledButton(
-                      onPressed: _isLoading ? null : _submitEmail,
+                      onPressed: isLoading ? null : _submitEmail,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: _isLoading
+                        child: isLoading
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
@@ -276,19 +212,19 @@ class _AuthPageState extends State<AuthPage> {
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      onPressed: _isLoading ? null : _signInWithGoogle,
+                      onPressed: isLoading ? null : _signInWithGoogle,
                       icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
                       label: const Text('Continuer avec Google'),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      onPressed: _isLoading ? null : _signInAnonymously,
+                      onPressed: isLoading ? null : _signInAnonymously,
                       icon: const Icon(Icons.person_outline),
                       label: const Text('Continuer anonymement'),
                     ),
                     const SizedBox(height: 16),
                     TextButton(
-                      onPressed: _isLoading
+                      onPressed: isLoading
                           ? null
                           : () => setState(() => _isSignUp = !_isSignUp),
                       child: Text(

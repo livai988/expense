@@ -2,9 +2,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthRepository {
-  AuthRepository({FirebaseAuth? firebaseAuth, GoogleSignIn? googleSignIn})
-    : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
-      _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
+  AuthRepository({
+    required FirebaseAuth firebaseAuth,
+    required GoogleSignIn googleSignIn,
+  }) : this._(firebaseAuth, googleSignIn);
+
+  AuthRepository._(this._firebaseAuth, this._googleSignIn);
 
   final FirebaseAuth _firebaseAuth;
   final GoogleSignIn _googleSignIn;

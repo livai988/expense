@@ -1,27 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../features/auth/data/auth_repository.dart';
+import '../features/auth/data/auth_providers.dart';
+import '../features/auth/presentation/auth_controller.dart';
 import 'router/app_router.dart';
 import 'router/auth_refresh_notifier.dart';
 
-class ExpenseApp extends StatefulWidget {
+class ExpenseApp extends ConsumerStatefulWidget {
   const ExpenseApp({super.key});
 
   @override
-  State<ExpenseApp> createState() => _ExpenseAppState();
+  ConsumerState<ExpenseApp> createState() => _ExpenseAppState();
 }
 
-class _ExpenseAppState extends State<ExpenseApp> {
-  final AuthRepository _authRepository = AuthRepository();
-  late final AuthRefreshNotifier _authState = AuthRefreshNotifier(
-    authStateChanges: _authRepository.authStateChanges,
-    initialUser: _authRepository.currentUser,
-  );
-  late final GoRouter _router = createAppRouter(
-    authRepository: _authRepository,
-    authState: _authState,
-  );
+class _ExpenseAppState extends ConsumerState<ExpenseApp> {
+  late final AuthRefreshNotifier _authState;
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    final repository = ref.read(authRepositoryProvider);
+    _authState = AuthRefreshNotifier(
+      authStateChanges: repository.authStateChanges,
+      initialUser: repository.currentUser,
+    );
+    _router = createAppRouter(
+      authState: _authState,
+      onSignOut: ref.read(authControllerProvider.notifier).signOut,
+    );
+  }
 
   @override
   void dispose() {
