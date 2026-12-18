@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../features/auth/data/auth_providers.dart';
-import '../features/auth/presentation/auth_controller.dart';
+import '../features/auth/data/providers/auth_providers.dart';
+import '../features/auth/presentation/providers/auth_controller.dart';
 import 'router/app_router.dart';
 import 'router/auth_refresh_notifier.dart';
 

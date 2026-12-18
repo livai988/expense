@@ -29,7 +29,14 @@ void main() {
     final paths = shellRoute.branches
         .map((branch) => branch.routes.whereType<GoRoute>().single.path)
         .toList();
+    final profileRoute = shellRoute.branches[2].routes
+        .whereType<GoRoute>()
+        .single;
 
     expect(paths, ['/', '/create', '/profile']);
+    expect(
+      profileRoute.routes.whereType<GoRoute>().single.path,
+      'update-password',
+    );
   });
 }

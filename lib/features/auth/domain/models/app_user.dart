@@ -13,6 +13,8 @@ abstract class AppUser with _$AppUser {
     @Default(false) bool isAnonymous,
     @Default('EUR') String currencyCode,
     required DateTime createdAt,
+    DateTime? lastLoginAt,
+    DateTime? updatedAt,
   }) = _AppUser;
 
   factory AppUser.fromJson(Map<String, dynamic> json) =>

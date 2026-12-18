@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/presentation/auth_page.dart';
-import '../../features/create/presentation/create_page.dart';
-import '../../features/home/presentation/home_page.dart';
-import '../../features/profile/presentation/profile_page.dart';
-import '../../features/profile/presentation/profile_view_data.dart';
+import '../../features/auth/presentation/pages/auth_page.dart';
+import '../../features/create/presentation/pages/create_page.dart';
+import '../../features/home/presentation/pages/home_page.dart';
+import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../features/profile/presentation/pages/update_password_page.dart';
 import 'app_shell.dart';
 import 'auth_refresh_notifier.dart';
 
@@ -93,23 +93,19 @@ GoRouter createAppRouter({
                 builder: (context, state) {
                   final user = authState.user;
                   if (user == null) return const _AuthLoadingPage();
-                  final profile = ProfileViewData(
-                    displayName:
-                        user.displayName ??
-                        user.email ??
-                        (user.isAnonymous ? 'Compte invité' : 'Utilisateur'),
-                    email: user.email,
-                    photoUrl: user.photoURL,
-                    isAnonymous: user.isAnonymous,
-                    memberSince: user.metadata.creationTime,
-                  );
                   return ProfilePage(
-                    profile: profile,
+                    uid: user.uid,
                     onSignOut: onSignOut,
-                    onChangePassword: (_, _) async {},
                     onLanguageChanged: (_) {},
                   );
                 },
+                routes: [
+                  GoRoute(
+                    path: 'update-password',
+                    name: 'updatePassword',
+                    builder: (context, state) => const UpdatePasswordPage(),
+                  ),
+                ],
               ),
             ],
           ),

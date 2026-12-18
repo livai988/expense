@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'auth_controller.dart';
+import '../providers/auth_controller.dart';
 
 class AuthPage extends ConsumerStatefulWidget {
   const AuthPage({super.key});

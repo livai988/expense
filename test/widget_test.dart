@@ -1,5 +1,5 @@
-import 'package:expense/features/auth/presentation/auth_page.dart';
-import 'package:expense/features/auth/presentation/auth_controller.dart';
+import 'package:expense/features/auth/presentation/pages/auth_page.dart';
+import 'package:expense/features/auth/presentation/providers/auth_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -3,7 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../data/auth_providers.dart';
+import '../../data/providers/auth_providers.dart';
+import '../../../profile/data/providers/profile_providers.dart';
 
 part 'auth_controller.g.dart';
 
@@ -35,27 +36,35 @@ class AuthController extends _$AuthController {
     required String email,
     required String password,
   }) {
-    return _run(
-      () => ref
+    return _run(() async {
+      await ref
           .read(authRepositoryProvider)
-          .createAccount(email: email, password: password),
-    );
+          .createAccount(email: email, password: password);
+      await _upsertCurrentUser();
+    });
   }
 
   Future<void> signIn({required String email, required String password}) {
-    return _run(
-      () => ref
+    return _run(() async {
+      await ref
           .read(authRepositoryProvider)
-          .signIn(email: email, password: password),
-    );
+          .signIn(email: email, password: password);
+      await _upsertCurrentUser();
+    });
   }
 
   Future<void> signInAnonymously() {
-    return _run(() => ref.read(authRepositoryProvider).signInAnonymously());
+    return _run(() async {
+      await ref.read(authRepositoryProvider).signInAnonymously();
+      await _upsertCurrentUser();
+    });
   }
 
   Future<void> signInWithGoogle() {
-    return _run(() => ref.read(authRepositoryProvider).signInWithGoogle());
+    return _run(() async {
+      await ref.read(authRepositoryProvider).signInWithGoogle();
+      await _upsertCurrentUser();
+    });
   }
 
   Future<void> resetPassword(String email) {
@@ -67,6 +76,14 @@ class AuthController extends _$AuthController {
 
   Future<void> signOut() {
     return _run(() => ref.read(authRepositoryProvider).signOut());
+  }
+
+  Future<void> _upsertCurrentUser() async {
+    final user = ref.read(authRepositoryProvider).currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(code: 'user-not-found');
+    }
+    await ref.read(profileRepositoryProvider).upsertUser(user);
   }
 
   Future<void> _run(

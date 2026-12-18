@@ -1,27 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import 'profile_view_data.dart';
+import '../../data/providers/profile_providers.dart';
+import '../widgets/profile_view_data.dart';
 
-class ProfilePage extends StatefulWidget {
+class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({
     super.key,
-    required this.profile,
+    required this.uid,
     required this.onSignOut,
-    required this.onChangePassword,
     required this.onLanguageChanged,
   });
 
-  final ProfileViewData? profile;
+  final String uid;
   final Future<void> Function() onSignOut;
-  final Future<void> Function(String currentPassword, String newPassword)
-  onChangePassword;
   final ValueChanged<String> onLanguageChanged;
 
   @override
-  State<ProfilePage> createState() => _ProfilePageState();
+  ConsumerState<ProfilePage> createState() => _ProfilePageState();
 }
 
-class _ProfilePageState extends State<ProfilePage> {
+class _ProfilePageState extends ConsumerState<ProfilePage> {
   String _language = 'Français';
 
   Future<void> _confirmSignOut() async {
@@ -46,89 +46,6 @@ class _ProfilePageState extends State<ProfilePage> {
     if (shouldSignOut == true) {
       await widget.onSignOut();
     }
-  }
-
-  Future<void> _openPasswordDialog() async {
-    final currentPasswordController = TextEditingController();
-    final newPasswordController = TextEditingController();
-    final confirmPasswordController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    final shouldChangePassword = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Modifier le mot de passe'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: currentPasswordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Mot de passe actuel',
-                ),
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Saisissez votre mot de passe actuel.'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: newPasswordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Nouveau mot de passe',
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Saisissez un nouveau mot de passe.';
-                  }
-                  if (value.length < 6) return 'Minimum 6 caractères.';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: confirmPasswordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Confirmer le nouveau mot de passe',
-                ),
-                validator: (value) => value == newPasswordController.text
-                    ? null
-                    : 'Les mots de passe ne correspondent pas.',
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() == true) {
-                Navigator.pop(context, true);
-              }
-            },
-            child: const Text('Modifier'),
-          ),
-        ],
-      ),
-    );
-
-    if (shouldChangePassword == true) {
-      await widget.onChangePassword(
-        currentPasswordController.text,
-        newPasswordController.text,
-      );
-    }
-
-    currentPasswordController.dispose();
-    newPasswordController.dispose();
-    confirmPasswordController.dispose();
   }
 
   Future<void> _chooseLanguage() async {
@@ -172,10 +89,45 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = widget.profile;
-    if (profile == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    final profileState = ref.watch(profileStreamProvider(widget.uid));
+
+    return profileState.when(
+      data: (user) {
+        if (user == null) {
+          return const Scaffold(
+            body: Center(child: Text('Profil introuvable.')),
+          );
+        }
+        return _buildProfile(
+          ProfileViewData(
+            displayName:
+                user.displayName ??
+                user.email ??
+                (user.isAnonymous ? 'Compte invité' : 'Utilisateur'),
+            email: user.email,
+            photoUrl: user.photoUrl,
+            isAnonymous: user.isAnonymous,
+            memberSince: user.createdAt,
+          ),
+        );
+      },
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (error, _) => Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Impossible de charger le profil.\n$error',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfile(ProfileViewData profile) {
     final theme = Theme.of(context);
     final memberSince = profile.memberSince;
 
@@ -299,7 +251,9 @@ class _ProfilePageState extends State<ProfilePage> {
                           : 'Changer votre mot de passe',
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: profile.isAnonymous ? null : _openPasswordDialog,
+                    onTap: profile.isAnonymous
+                        ? null
+                        : () => context.pushNamed('updatePassword'),
                   ),
                 ],
               ),
