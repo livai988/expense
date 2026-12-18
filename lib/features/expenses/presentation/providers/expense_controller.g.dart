@@ -33,7 +33,7 @@ final class ExpenseControllerProvider
   ExpenseController create() => ExpenseController();
 }
 
-String _$expenseControllerHash() => r'bea206fe94880ecf613b8a56be3ae5ce820ca39d';
+String _$expenseControllerHash() => r'8acf4c3044255c6a2583afd4917dd36108628477';
 
 abstract class _$ExpenseController
     extends $AsyncNotifier<ExpenseControllerState> {

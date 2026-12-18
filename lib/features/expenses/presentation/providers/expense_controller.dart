@@ -31,6 +31,10 @@ class ExpenseController extends _$ExpenseController {
   @override
   FutureOr<ExpenseControllerState> build() => const ExpenseControllerState();
 
+  Stream<List<Expense>> watchExpenses() {
+    return ref.read(expenseRepositoryProvider).watchExpenses();
+  }
+
   Future<void> createExpense({
     required String title,
     required int amountMinorUnits,

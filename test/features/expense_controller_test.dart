@@ -2,6 +2,7 @@ import 'package:expense/features/expenses/data/providers/expense_providers.dart'
 import 'package:expense/features/expenses/data/repositories/expense_repository.dart';
 import 'package:expense/features/expenses/domain/models/expense.dart';
 import 'package:expense/features/expenses/presentation/providers/expense_controller.dart';
+import 'package:expense/features/expenses/presentation/providers/expense_stream_provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,12 +59,55 @@ void main() {
       'Reconnectez-vous pour créer une dépense.',
     );
   });
+
+  test('delegates expense stream access to the repository', () async {
+    final expense = _expense();
+    final container = ProviderContainer(
+      overrides: [
+        expenseRepositoryProvider.overrideWithValue(
+          _FakeExpenseRepository(expenses: [expense]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final stream = container
+        .read(expenseControllerProvider.notifier)
+        .watchExpenses();
+
+    expect(await stream.first, [expense]);
+  });
+
+  test('expense stream provider exposes the controller stream', () async {
+    final expense = _expense();
+    final container = ProviderContainer(
+      overrides: [
+        expenseRepositoryProvider.overrideWithValue(
+          _FakeExpenseRepository(expenses: [expense]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final subscription = container.listen(expenseStreamProvider, (_, _) {});
+    addTearDown(subscription.close);
+    final expenses = await container.read(expenseStreamProvider.future);
+
+    expect(expenses, [expense]);
+  });
 }
 
 class _FakeExpenseRepository implements ExpenseRepository {
-  _FakeExpenseRepository({this.error});
+  _FakeExpenseRepository({this.error, this.expenses = const []});
 
   final Object? error;
+  final List<Expense> expenses;
+
+  @override
+  Stream<List<Expense>> watchExpenses() {
+    if (error != null) return Stream.error(error!);
+    return Stream.value(expenses);
+  }
 
   @override
   Future<String> createExpense({
@@ -79,4 +123,16 @@ class _FakeExpenseRepository implements ExpenseRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Expense _expense() {
+  return Expense(
+    id: 'expense-123',
+    userId: 'user-123',
+    title: 'Courses',
+    amountMinorUnits: 1299,
+    category: ExpenseCategory.food,
+    occurredAt: DateTime(2026, 12, 18),
+    createdAt: DateTime(2026, 12, 18),
+  );
 }

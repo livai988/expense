@@ -91,6 +91,10 @@ class _CreatePageState extends ConsumerState<CreatePage> {
       }
     });
 
+    if (state.isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Nouvelle dépense')),
       body: SafeArea(
@@ -195,19 +199,10 @@ class _CreatePageState extends ConsumerState<CreatePage> {
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
-                    onPressed: state.isLoading ? null : _submit,
+                    onPressed: _submit,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: state.isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text('Créer la dépense'),
+                      child: const Text('Créer la dépense'),
                     ),
                   ),
                 ],

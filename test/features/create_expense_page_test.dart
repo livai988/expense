@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense/features/expenses/data/providers/expense_providers.dart';
 import 'package:expense/features/expenses/data/repositories/expense_repository.dart';
 import 'package:expense/features/expenses/domain/models/expense.dart';
@@ -45,6 +47,39 @@ void main() {
     expect(repository.createdAmountMinorUnits, 1299);
     expect(find.text('Dépense créée avec succès.'), findsOneWidget);
   });
+
+  testWidgets('shows a full-screen loading state while creating', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final createCompleter = Completer<String>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          expenseRepositoryProvider.overrideWithValue(
+            _DelayedExpenseRepository(createCompleter.future),
+          ),
+          expenseControllerProvider.overrideWith(ExpenseController.new),
+        ],
+        child: const MaterialApp(home: CreatePage()),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Courses');
+    await tester.enterText(find.byType(TextFormField).at(1), '12,99');
+    final submitButton = find.widgetWithText(FilledButton, 'Créer la dépense');
+    await tester.ensureVisible(submitButton);
+    await tester.tap(submitButton);
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Ajouter une dépense'), findsNothing);
+
+    createCompleter.complete('expense-123');
+    await tester.pumpAndSettle();
+  });
 }
 
 class _FakeExpenseRepository implements ExpenseRepository {
@@ -62,6 +97,26 @@ class _FakeExpenseRepository implements ExpenseRepository {
     createdExpenseTitle = title;
     createdAmountMinorUnits = amountMinorUnits;
     return 'expense-123';
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _DelayedExpenseRepository implements ExpenseRepository {
+  _DelayedExpenseRepository(this._result);
+
+  final Future<String> _result;
+
+  @override
+  Future<String> createExpense({
+    required String title,
+    required int amountMinorUnits,
+    required ExpenseCategory category,
+    required DateTime occurredAt,
+    String? notes,
+  }) {
+    return _result;
   }
 
   @override
