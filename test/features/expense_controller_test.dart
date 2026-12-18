@@ -30,6 +30,59 @@ void main() {
     expect(state.value?.status, ExpenseControllerStatus.created);
   });
 
+  test('increments creation count for consecutive creations', () async {
+    final container = ProviderContainer(
+      overrides: [
+        expenseRepositoryProvider.overrideWithValue(_FakeExpenseRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final controller = container.read(expenseControllerProvider.notifier);
+    await controller.createExpense(
+      title: 'Courses',
+      amountMinorUnits: 1299,
+      category: ExpenseCategory.food,
+      occurredAt: DateTime(2026, 12, 18),
+    );
+    final firstCount = container
+        .read(expenseControllerProvider)
+        .value
+        ?.creationCount;
+
+    await controller.createExpense(
+      title: 'Transport',
+      amountMinorUnits: 500,
+      category: ExpenseCategory.transportation,
+      occurredAt: DateTime(2026, 12, 18),
+    );
+    final secondCount = container
+        .read(expenseControllerProvider)
+        .value
+        ?.creationCount;
+
+    expect(firstCount, 1);
+    expect(secondCount, 2);
+  });
+
+  test('updates an expense and increments update count', () async {
+    final repository = _FakeExpenseRepository();
+    final container = ProviderContainer(
+      overrides: [expenseRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+
+    await container
+        .read(expenseControllerProvider.notifier)
+        .updateExpense(_expense());
+
+    final state = container.read(expenseControllerProvider);
+    expect(repository.updatedExpense?.id, 'expense-123');
+    expect(state.hasValue, isTrue);
+    expect(state.value?.status, ExpenseControllerStatus.updated);
+    expect(state.value?.updateCount, 1);
+  });
+
   test('maps an unauthenticated user to ExpenseFailure', () async {
     final container = ProviderContainer(
       overrides: [
@@ -102,6 +155,7 @@ class _FakeExpenseRepository implements ExpenseRepository {
 
   final Object? error;
   final List<Expense> expenses;
+  Expense? updatedExpense;
 
   @override
   Stream<List<Expense>> watchExpenses() {
@@ -119,6 +173,12 @@ class _FakeExpenseRepository implements ExpenseRepository {
   }) async {
     if (error != null) throw error!;
     return 'expense-123';
+  }
+
+  @override
+  Future<void> updateExpense(Expense expense) async {
+    if (error != null) throw error!;
+    updatedExpense = expense;
   }
 
   @override

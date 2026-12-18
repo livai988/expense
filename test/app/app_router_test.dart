@@ -32,11 +32,16 @@ void main() {
     final profileRoute = shellRoute.branches[2].routes
         .whereType<GoRoute>()
         .single;
+    final homeRoute = shellRoute.branches[0].routes.whereType<GoRoute>().single;
 
     expect(paths, ['/', '/create', '/profile']);
     expect(
       profileRoute.routes.whereType<GoRoute>().single.path,
       'update-password',
+    );
+    expect(
+      homeRoute.routes.whereType<GoRoute>().single.path,
+      'expenses/:expenseId/edit',
     );
   });
 }

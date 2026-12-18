@@ -2,14 +2,21 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../expenses/domain/models/expense.dart';
 import '../../../expenses/presentation/providers/expense_stream_provider.dart';
 import '../../../expenses/presentation/widgets/expense_card.dart';
 
 class HomePage extends ConsumerWidget {
-  const HomePage({super.key, required this.user, required this.onSignOut});
+  const HomePage({
+    super.key,
+    required this.user,
+    required this.onSignOut,
+    required this.onEditExpense,
+  });
 
   final User user;
   final Future<void> Function() onSignOut;
+  final void Function(Expense expense) onEditExpense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,7 +89,10 @@ class HomePage extends ConsumerWidget {
                 return Column(
                   children: [
                     for (final expense in expenses) ...[
-                      ExpenseCard(expense: expense),
+                      ExpenseCard(
+                        expense: expense,
+                        onEdit: () => onEditExpense(expense),
+                      ),
                       const SizedBox(height: 12),
                     ],
                   ],

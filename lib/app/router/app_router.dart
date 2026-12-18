@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/expenses/presentation/pages/create_page.dart';
+import '../../features/expenses/presentation/pages/update_expense_page.dart';
+import '../../features/expenses/domain/models/expense.dart';
 import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/profile/presentation/pages/update_password_page.dart';
@@ -71,8 +73,31 @@ GoRouter createAppRouter({
                 builder: (context, state) {
                   final user = authState.user;
                   if (user == null) return const _AuthLoadingPage();
-                  return HomePage(user: user, onSignOut: onSignOut);
+                  return HomePage(
+                    user: user,
+                    onSignOut: onSignOut,
+                    onEditExpense: (expense) => context.pushNamed(
+                      'updateExpense',
+                      pathParameters: {'expenseId': expense.id},
+                      extra: expense,
+                    ),
+                  );
                 },
+                routes: [
+                  GoRoute(
+                    path: 'expenses/:expenseId/edit',
+                    name: 'updateExpense',
+                    builder: (context, state) {
+                      final expense = state.extra;
+                      if (expense is! Expense) {
+                        return const Scaffold(
+                          body: Center(child: Text('Dépense introuvable.')),
+                        );
+                      }
+                      return UpdateExpensePage(expense: expense);
+                    },
+                  ),
+                ],
               ),
             ],
           ),

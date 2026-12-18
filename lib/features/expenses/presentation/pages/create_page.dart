@@ -80,10 +80,9 @@ class _CreatePageState extends ConsumerState<CreatePage> {
         );
       }
 
-      final wasCreated =
-          previous?.value?.status == ExpenseControllerStatus.created;
-      final isCreated = next.value?.status == ExpenseControllerStatus.created;
-      if (!wasCreated && isCreated) {
+      final previousCreationCount = previous?.value?.creationCount ?? 0;
+      final creationCount = next.value?.creationCount ?? 0;
+      if (creationCount > previousCreationCount) {
         _clearForm();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Dépense créée avec succès.')),

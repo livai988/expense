@@ -20,13 +20,18 @@ void main() {
       createdAt: DateTime(2026, 12, 18),
     );
 
+    Expense? editedExpense;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           expenseStreamProvider.overrideWith((ref) => Stream.value([expense])),
         ],
         child: MaterialApp(
-          home: HomePage(user: _FakeUser(), onSignOut: () async {}),
+          home: HomePage(
+            user: _FakeUser(),
+            onSignOut: () async {},
+            onEditExpense: (expense) => editedExpense = expense,
+          ),
         ),
       ),
     );
@@ -35,6 +40,11 @@ void main() {
     expect(find.text('Courses'), findsOneWidget);
     expect(find.text('12,99 €'), findsOneWidget);
     expect(find.textContaining('Alimentation'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pump();
+
+    expect(editedExpense, expense);
   });
 }
 

@@ -80,6 +80,45 @@ void main() {
     createCompleter.complete('expense-123');
     await tester.pumpAndSettle();
   });
+
+  testWidgets('resets and shows a snackbar for consecutive creations', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          expenseRepositoryProvider.overrideWithValue(_FakeExpenseRepository()),
+          expenseControllerProvider.overrideWith(ExpenseController.new),
+        ],
+        child: const MaterialApp(home: CreatePage()),
+      ),
+    );
+
+    final submitButton = find.widgetWithText(FilledButton, 'Créer la dépense');
+    await tester.enterText(find.byType(TextFormField).at(0), 'Courses');
+    await tester.enterText(find.byType(TextFormField).at(1), '12,99');
+    await tester.ensureVisible(submitButton);
+    await tester.tap(submitButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Courses'), findsNothing);
+    expect(find.text('12,99'), findsNothing);
+    expect(find.text('Dépense créée avec succès.'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.enterText(find.byType(TextFormField).at(0), 'Transport');
+    await tester.enterText(find.byType(TextFormField).at(1), '5,00');
+    await tester.ensureVisible(submitButton);
+    await tester.tap(submitButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Transport'), findsNothing);
+    expect(find.text('5,00'), findsNothing);
+    expect(find.text('Dépense créée avec succès.'), findsOneWidget);
+  });
 }
 
 class _FakeExpenseRepository implements ExpenseRepository {

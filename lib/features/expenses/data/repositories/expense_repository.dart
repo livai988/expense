@@ -64,6 +64,31 @@ class ExpenseRepository {
     return document.id;
   }
 
+  Future<void> updateExpense(Expense expense) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(code: 'user-not-found');
+    }
+    if (expense.userId != user.uid) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      );
+    }
+
+    await _expenses.doc(expense.id).update({
+      'title': expense.title.trim(),
+      'amountMinorUnits': expense.amountMinorUnits,
+      'currencyCode': expense.currencyCode,
+      'category': expense.category.name,
+      'occurredAt': Timestamp.fromDate(expense.occurredAt),
+      'notes': expense.notes?.trim().isEmpty == true
+          ? null
+          : expense.notes?.trim(),
+      'updatedAt': Timestamp.fromDate(DateTime.now()),
+    });
+  }
+
   Expense _fromFirestore(QueryDocumentSnapshot<Map<String, dynamic>> document) {
     final data = document.data();
     final categoryName = data['category'] as String?;

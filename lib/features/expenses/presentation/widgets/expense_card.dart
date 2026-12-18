@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../domain/models/expense.dart';
 
 class ExpenseCard extends StatelessWidget {
-  const ExpenseCard({super.key, required this.expense});
+  const ExpenseCard({super.key, required this.expense, required this.onEdit});
 
   final Expense expense;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +65,12 @@ class ExpenseCard extends StatelessWidget {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: 'Modifier la dépense',
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
             ),
           ],
         ),
