@@ -1,3 +1,4 @@
+import 'package:expense/features/expenses/presentation/providers/expense_controller.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,12 +19,36 @@ class HomePage extends ConsumerWidget {
   final Future<void> Function() onSignOut;
   final void Function(Expense expense) onEditExpense;
 
+  void onDeleteExpense(WidgetRef ref, Expense expense) {
+    final controller = ref.read(expenseControllerProvider.notifier);
+    controller.deleteExpense(expense);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final title = user.isAnonymous
         ? 'Compte invité'
         : (user.displayName ?? user.email ?? 'Mon espace');
     final expensesState = ref.watch(expenseStreamProvider);
+
+    ref.listen(expenseControllerProvider, (previous, next) {
+      if (next.hasError && next.error is ExpenseFailure) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text((next.error as ExpenseFailure).message),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+
+      final previousdeletionCount = previous?.value?.deletionCount ?? 0;
+      final deletionCount = next.value?.deletionCount ?? 0;
+      if (deletionCount > previousdeletionCount) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Dépense supprimée avec succès.')),
+        );
+      }
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -86,18 +111,29 @@ class HomePage extends ConsumerWidget {
                     ),
                   );
                 }
-                return Column(
-                  children: [
-                    for (final expense in expenses) ...[
-                      ExpenseCard(
+                return ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: expenses.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final expense = expenses[index];
+                    return Dismissible(
+                      key: ValueKey(expense.id),
+                      direction: DismissDirection.endToStart,
+                      onDismissed: (direction) {
+                        onDeleteExpense(ref, expense);
+                      },
+                      background: Container(color: Colors.redAccent),
+                      child: ExpenseCard(
                         expense: expense,
                         onEdit: () => onEditExpense(expense),
                       ),
-                      const SizedBox(height: 12),
-                    ],
-                  ],
+                    );
+                  },
                 );
               },
+
               loading: () => const Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
                 child: Center(child: CircularProgressIndicator()),

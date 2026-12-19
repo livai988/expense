@@ -89,6 +89,21 @@ class ExpenseRepository {
     });
   }
 
+  Future<void> deleteExpense(Expense expense) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(code: 'user-not-found');
+    }
+    if (expense.userId != user.uid) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      );
+    }
+
+    await _expenses.doc(expense.id).delete();
+  }
+
   Expense _fromFirestore(QueryDocumentSnapshot<Map<String, dynamic>> document) {
     final data = document.data();
     final categoryName = data['category'] as String?;
