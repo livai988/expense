@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../expenses/domain/models/expense.dart';
-import '../../../expenses/presentation/providers/expense_stream_provider.dart';
+import '../../../expenses/presentation/providers/expense_pagination_controller.dart';
 import '../../../expenses/presentation/widgets/expense_card.dart';
 
-class HomePage extends ConsumerWidget {
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({
     super.key,
     required this.user,
@@ -19,17 +19,50 @@ class HomePage extends ConsumerWidget {
   final Future<void> Function() onSignOut;
   final void Function(Expense expense) onEditExpense;
 
-  void onDeleteExpense(WidgetRef ref, Expense expense) {
+  @override
+  ConsumerState<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends ConsumerState<HomePage> {
+  static const double _loadMoreThreshold = 200;
+
+  late final ScrollController _scrollController;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController()..addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - _loadMoreThreshold) {
+      ref.read(expensePaginationControllerProvider.notifier).loadNextPage();
+    }
+  }
+
+  void _onDeleteExpense(Expense expense) {
     final controller = ref.read(expenseControllerProvider.notifier);
     controller.deleteExpense(expense);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final user = widget.user;
     final title = user.isAnonymous
         ? 'Compte invité'
         : (user.displayName ?? user.email ?? 'Mon espace');
-    final expensesState = ref.watch(expenseStreamProvider);
+    final expensesState = ref.watch(expensePaginationControllerProvider);
 
     ref.listen(expenseControllerProvider, (previous, next) {
       if (next.hasError && next.error is ExpenseFailure) {
@@ -41,9 +74,9 @@ class HomePage extends ConsumerWidget {
         );
       }
 
-      final previousdeletionCount = previous?.value?.deletionCount ?? 0;
+      final previousDeletionCount = previous?.value?.deletionCount ?? 0;
       final deletionCount = next.value?.deletionCount ?? 0;
-      if (deletionCount > previousdeletionCount) {
+      if (deletionCount > previousDeletionCount) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Dépense supprimée avec succès.')),
         );
@@ -56,94 +89,131 @@ class HomePage extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'Se déconnecter',
-            onPressed: onSignOut,
+            onPressed: widget.onSignOut,
             icon: const Icon(Icons.logout),
           ),
         ],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  child: Icon(
-                    user.isAnonymous ? Icons.person_outline : Icons.person,
-                    size: 28,
-                  ),
+        child: CustomScrollView(
+          controller: _scrollController,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+                          child: Icon(
+                            user.isAnonymous
+                                ? Icons.person_outline
+                                : Icons.person,
+                            size: 28,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                user.isAnonymous
+                                    ? 'Vous utilisez une session anonyme.'
+                                    : 'Connexion réussie.',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 28),
+                    Text(
+                      'Mes dépenses',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            ...expensesState.when(
+              data: (pagination) {
+                final expenses = pagination.items;
+                if (expenses.isEmpty) {
+                  return const [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 32,
+                        ),
+                        child: Center(
+                          child: Text('Aucune dépense pour le moment.'),
+                        ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        user.isAnonymous
-                            ? 'Vous utilisez une session anonyme.'
-                            : 'Connexion réussie.',
-                      ),
-                    ],
+                    ),
+                  ];
+                }
+
+                return [
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    sliver: SliverList.separated(
+                      itemCount: expenses.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final expense = expenses[index];
+                        return Dismissible(
+                          key: ValueKey(expense.id),
+                          direction: DismissDirection.endToStart,
+                          onDismissed: (_) => _onDeleteExpense(expense),
+                          background: Container(color: Colors.redAccent),
+                          child: ExpenseCard(
+                            expense: expense,
+                            onEdit: () => widget.onEditExpense(expense),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: pagination.isLoading
+                          ? const Center(child: CircularProgressIndicator())
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                ];
+              },
+              loading: () => const [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 28),
-            Text(
-              'Mes dépenses',
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            expensesState.when(
-              data: (expenses) {
-                if (expenses.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
+              error: (_, _) => const [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 32),
                     child: Center(
-                      child: Text('Aucune dépense pour le moment.'),
+                      child: Text('Impossible de charger les dépenses.'),
                     ),
-                  );
-                }
-                return ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: expenses.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final expense = expenses[index];
-                    return Dismissible(
-                      key: ValueKey(expense.id),
-                      direction: DismissDirection.endToStart,
-                      onDismissed: (direction) {
-                        onDeleteExpense(ref, expense);
-                      },
-                      background: Container(color: Colors.redAccent),
-                      child: ExpenseCard(
-                        expense: expense,
-                        onEdit: () => onEditExpense(expense),
-                      ),
-                    );
-                  },
-                );
-              },
-
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (_, _) => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(
-                  child: Text('Impossible de charger les dépenses.'),
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),

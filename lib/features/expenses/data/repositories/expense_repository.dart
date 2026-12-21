@@ -17,7 +17,7 @@ class ExpenseRepository {
   CollectionReference<Map<String, dynamic>> get _expenses =>
       _firestore.collection('expenses');
 
-  Stream<List<Expense>> watchExpenses() {
+  Stream<List<Expense>> watchExpenses({required int limit}) {
     final user = _firebaseAuth.currentUser;
     if (user == null) {
       return Stream<List<Expense>>.error(
@@ -25,17 +25,18 @@ class ExpenseRepository {
       );
     }
 
-    return _expenses.where('userId', isEqualTo: user.uid).snapshots().map((
-      snapshot,
-    ) {
-      final expenses = snapshot.docs
-          .map((document) => _fromFirestore(document))
-          .toList();
-      expenses.sort(
-        (first, second) => second.createdAt.compareTo(first.createdAt),
-      );
-      return expenses;
-    });
+    return _expenses
+        .where('userId', isEqualTo: user.uid)
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map((snapshot) {
+          final expenses = snapshot.docs
+              .map((document) => _fromFirestore(document))
+              .toList();
+
+          return expenses;
+        });
   }
 
   Future<String> createExpense({
